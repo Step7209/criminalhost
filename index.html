@@ -1,0 +1,348 @@
+<!DOCTYPE html>
+<html lang="ru">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>BotHost</title>
+<style>
+  *{margin:0;padding:0;box-sizing:border-box}
+  body{font-family:system-ui,sans-serif;background:#0d1117;color:#e6edf3;min-height:100vh}
+  header{padding:20px 40px;display:flex;justify-content:space-between;align-items:center;border-bottom:1px solid #21262d}
+  .logo{font-size:22px;font-weight:700;color:#58a6ff}
+  nav a{color:#e6edf3;text-decoration:none;margin-left:24px;cursor:pointer}
+  nav a:hover{color:#58a6ff}
+  .container{max-width:900px;margin:40px auto;padding:0 20px}
+  .hero{text-align:center;padding:100px 20px}
+  .hero h1{font-size:48px;margin-bottom:16px}
+  .hero p{color:#8b949e;font-size:18px;margin-bottom:32px}
+  .btn{display:inline-block;padding:14px 32px;background:#238636;color:#fff;border-radius:8px;text-decoration:none;font-weight:600;border:none;cursor:pointer;font-size:15px}
+  .btn:hover{background:#2ea043}
+  .card{background:#161b22;border:1px solid #21262d;border-radius:12px;padding:24px;text-decoration:none;color:#e6edf3;display:block;cursor:pointer}
+  .card:hover{border-color:#58a6ff}
+  .card h3{color:#58a6ff;margin-bottom:8px}
+  .grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(220px,1fr));gap:20px}
+  .box{background:#161b22;border:1px solid #21262d;border-radius:12px;padding:32px;width:100%;max-width:360px;margin:60px auto}
+  input,select{width:100%;padding:12px;margin-bottom:12px;background:#0d1117;border:1px solid #30363d;border-radius:8px;color:#e6edf3;font-size:15px}
+  label{display:block;margin:12px 0 6px;color:#8b949e;font-size:14px}
+  button{width:100%;padding:12px;background:#238636;color:#fff;border:none;border-radius:8px;font-weight:600;cursor:pointer;font-size:15px}
+  button:hover{background:#2ea043}
+  .msg{margin-top:16px;text-align:center;font-size:14px}
+  .switch{text-align:center;margin-top:16px;color:#8b949e;font-size:14px}
+  .switch a{color:#58a6ff;cursor:pointer}
+  .server{background:#161b22;border:1px solid #21262d;border-radius:12px;padding:20px;margin-bottom:16px;display:flex;justify-content:space-between;align-items:center;flex-wrap:wrap;gap:10px}
+  .status{padding:4px 12px;border-radius:20px;font-size:13px}
+  .running{background:#238636}
+  .stopped{background:#6e7681}
+  .actions button{width:auto;padding:8px 16px;margin-left:8px}
+  .start{background:#238636}
+  .stop{background:#da3633}
+  .drop{border:2px dashed #30363d;border-radius:12px;padding:40px;text-align:center;color:#8b949e;cursor:pointer}
+  .drop:hover{border-color:#58a6ff}
+  .file-row{display:flex;justify-content:space-between;align-items:center;padding:8px 0;border-bottom:1px solid #21262d}
+  .file-row a{color:#58a6ff;text-decoration:none;cursor:pointer}
+  .back{color:#58a6ff;text-decoration:none;cursor:pointer;display:inline-block;margin-bottom:10px}
+  .logout{color:#f85149;cursor:pointer}
+  .user{color:#8b949e;margin-bottom:24px}
+</style>
+</head>
+<body>
+
+<header>
+  <div class="logo">🤖 BotHost</div>
+  <nav id="nav"></nav>
+</header>
+
+<main id="app"></main>
+
+<script>
+const API = 'api.php';
+
+const routes = {
+  index: renderIndex,
+  login: renderLogin,
+  dashboard: renderDashboard,
+  order: renderOrder,
+  server: renderServer,
+  upload: renderUpload
+};
+
+function go(page) { location.hash = '#/' + page; }
+
+function router() {
+  const page = (location.hash.replace('#/', '') || 'index').split('?')[0];
+  (routes[page] || renderIndex)();
+  renderNav();
+}
+
+function renderNav() {
+  const token = localStorage.getItem('token');
+  const nav = document.getElementById('nav');
+  if (token) {
+    nav.innerHTML = `<a onclick="go('dashboard')">Кабинет</a>
+                     <a onclick="logout()" style="color:#f85149">Выйти</a>`;
+  } else {
+    nav.innerHTML = `<a onclick="go('login')">Войти</a>`;
+  }
+}
+
+function logout() { localStorage.clear(); go('index'); }
+window.addEventListener('hashchange', router);
+
+function renderIndex() {
+  document.getElementById('app').innerHTML = `
+    <section class="hero">
+      <h1>Хостинг ботов 24/7</h1>
+      <p>Закажи сервер, загрузи код и запусти бота в один клик</p>
+      <button class="btn" onclick="go('login')">Начать бесплатно</button>
+    </section>
+    <div class="container">
+      <div class="grid">
+        <div class="card"><h3>⚡ Быстрый запуск</h3><p>Бот работает сразу после загрузки файлов.</p></div>
+        <div class="card"><h3>🔁 Автоперезапуск</h3><p>При падении бот перезапускается.</p></div>
+        <div class="card"><h3>📂 Загрузка файлов</h3><p>Загружай код прямо через сайт.</p></div>
+      </div>
+    </div>
+  `;
+}
+
+let authMode = 'login';
+
+function renderLogin() {
+  document.getElementById('app').innerHTML = `
+    <div class="box">
+      <h2 id="authTitle" style="text-align:center;margin-bottom:24px">Вход</h2>
+      <input id="email" type="email" placeholder="Email">
+      <input id="password" type="password" placeholder="Пароль">
+      <button onclick="doAuth()" id="authBtn">Войти</button>
+      <div class="msg" id="authMsg"></div>
+      <div class="switch">
+        <span id="switchText">Нет аккаунта?</span>
+        <a onclick="toggleAuth()">Регистрация</a>
+      </div>
+    </div>
+  `;
+  authMode = 'login';
+}
+
+function toggleAuth() {
+  authMode = authMode === 'login' ? 'register' : 'login';
+  document.getElementById('authTitle').textContent = authMode === 'login' ? 'Вход' : 'Регистрация';
+  document.getElementById('authBtn').textContent = authMode === 'login' ? 'Войти' : 'Зарегистрироваться';
+  document.getElementById('switchText').textContent = authMode === 'login' ? 'Нет аккаунта?' : 'Уже есть аккаунт?';
+}
+
+async function doAuth() {
+  const msg = document.getElementById('authMsg');
+  msg.textContent = 'Загрузка...';
+  msg.style.color = '#8b949e';
+  try {
+    const res = await fetch(`${API}?api=${authMode}`, {
+      method: 'POST',
+      headers: {'Content-Type': 'application/json'},
+      body: JSON.stringify({
+        email: document.getElementById('email').value,
+        password: document.getElementById('password').value
+      })
+    });
+    const data = await res.json();
+    if (!res.ok) throw new Error(data.detail || 'Ошибка');
+    localStorage.setItem('token', data.token);
+    localStorage.setItem('email', data.email);
+    go('dashboard');
+  } catch (e) {
+    msg.textContent = '❌ ' + e.message;
+    msg.style.color = '#f85149';
+  }
+}
+
+function renderDashboard() {
+  if (!localStorage.getItem('token')) { go('login'); return; }
+  document.getElementById('app').innerHTML = `
+    <div class="container">
+      <div class="user">Вы вошли как: <b>${localStorage.getItem('email') || ''}</b></div>
+      <div class="grid">
+        <a class="card" onclick="go('order')"><h3>📦 Заказать сервер</h3><p>Создать новый сервер</p></a>
+        <a class="card" onclick="go('server')"><h3>⚙️ Управление</h3><p>Включить/выключить бота</p></a>
+        <a class="card" onclick="go('upload')"><h3>📤 Файлы</h3><p>Загрузить/скачать код</p></a>
+      </div>
+    </div>
+  `;
+}
+
+function renderOrder() {
+  if (!localStorage.getItem('token')) { go('login'); return; }
+  document.getElementById('app').innerHTML = `
+    <div class="container">
+      <a class="back" onclick="go('dashboard')">← Назад</a>
+      <h2 style="margin:20px 0">📦 Заказать сервер</h2>
+      <label>Название сервера</label>
+      <input id="sname" placeholder="my-bot-server">
+      <label>Язык бота</label>
+      <select id="slang">
+        <option value="python">Python</option>
+        <option value="node">Node.js</option>
+      </select>
+      <button onclick="createServer()">Создать сервер</button>
+      <div class="msg" id="orderMsg"></div>
+    </div>
+  `;
+}
+
+async function createServer() {
+  const msg = document.getElementById('orderMsg');
+  msg.textContent = 'Создаём...';
+  msg.style.color = '#8b949e';
+  try {
+    const res = await fetch(`${API}?api=create`, {
+      method: 'POST',
+      headers: {
+        'Content-Type': 'application/json',
+        'Authorization': 'Bearer ' + localStorage.getItem('token')
+      },
+      body: JSON.stringify({
+        name: document.getElementById('sname').value || 'server',
+        lang: document.getElementById('slang').value
+      })
+    });
+    const data = await res.json();
+    if (!res.ok) throw new Error(data.detail || 'Ошибка');
+    msg.textContent = '✅ Сервер создан! ID: ' + data.id;
+    msg.style.color = '#3fb950';
+  } catch (e) {
+    msg.textContent = '❌ ' + e.message;
+    msg.style.color = '#f85149';
+  }
+}
+
+function renderServer() {
+  if (!localStorage.getItem('token')) { go('login'); return; }
+  document.getElementById('app').innerHTML = `
+    <div class="container">
+      <a class="back" onclick="go('dashboard')">← Назад</a>
+      <h2 style="margin:20px 0">⚙️ Управление сервером</h2>
+      <div id="serverList">Загрузка...</div>
+    </div>
+  `;
+  loadServers();
+}
+
+async function loadServers() {
+  const res = await fetch(`${API}?api=servers`, {
+    headers: {'Authorization': 'Bearer ' + localStorage.getItem('token')}
+  });
+  const servers = await res.json();
+  document.getElementById('serverList').innerHTML = servers.length ? servers.map(s => `
+    <div class="server">
+      <div><b>${s.name}</b> <span class="status ${s.running ? 'running' : 'stopped'}">${s.running ? 'Работает' : 'Остановлен'}</span></div>
+      <div class="actions">
+        <button class="start" onclick="serverAct('${s.id}','start')">▶ Включить</button>
+        <button class="stop" onclick="serverAct('${s.id}','stop')">■ Выключить</button>
+      </div>
+    </div>
+  `).join('') : '<p style="color:#8b949e">Серверов нет. <a onclick="go(\'order\')" style="color:#58a6ff;cursor:pointer">Заказать</a></p>';
+}
+
+async function serverAct(id, act) {
+  await fetch(`${API}?api=${act}&id=${id}`, {
+    method: 'POST',
+    headers: {'Authorization': 'Bearer ' + localStorage.getItem('token')}
+  });
+  loadServers();
+}
+
+let selectedFiles = [];
+
+function renderUpload() {
+  if (!localStorage.getItem('token')) { go('login'); return; }
+  document.getElementById('app').innerHTML = `
+    <div class="container">
+      <a class="back" onclick="go('dashboard')">← Назад</a>
+      <h2 style="margin:20px 0">📤 Файлы бота</h2>
+      <label>Сервер:</label>
+      <select id="uploadSid" onchange="loadFiles()"></select>
+      <div class="drop" onclick="document.getElementById('fileInput').click()">Нажмите, чтобы выбрать файлы</div>
+      <input id="fileInput" type="file" multiple style="display:none" onchange="showFiles()">
+      <div id="pickedFiles" style="margin-top:12px;color:#8b949e"></div>
+      <button onclick="uploadFiles()" style="margin-top:16px">Загрузить</button>
+      <div class="msg" id="uploadMsg"></div>
+      <h3 style="margin:30px 0 10px">Файлы на сервере</h3>
+      <div id="remoteFiles">Загрузка...</div>
+    </div>
+  `;
+  selectedFiles = [];
+  loadUploadServers();
+}
+
+async function loadUploadServers() {
+  const res = await fetch(`${API}?api=servers`, {
+    headers: {'Authorization': 'Bearer ' + localStorage.getItem('token')}
+  });
+  const servers = await res.json();
+  document.getElementById('uploadSid').innerHTML = servers.map(s =>
+    `<option value="${s.id}">${s.name}</option>`).join('');
+  if (servers.length) loadFiles();
+  else document.getElementById('remoteFiles').innerHTML = '<p style="color:#8b949e">Сначала закажите сервер</p>';
+}
+
+function showFiles() {
+  selectedFiles = Array.from(document.getElementById('fileInput').files);
+  document.getElementById('pickedFiles').textContent = selectedFiles.map(f => f.name).join(', ');
+}
+
+async function uploadFiles() {
+  const msg = document.getElementById('uploadMsg');
+  if (!selectedFiles.length) { msg.textContent = 'Выберите файлы'; return; }
+  msg.textContent = 'Загрузка...';
+  msg.style.color = '#8b949e';
+  const fd = new FormData();
+  fd.append('id', document.getElementById('uploadSid').value);
+  selectedFiles.forEach(f => fd.append('files', f));
+  try {
+    const res = await fetch(`${API}?api=upload`, {
+      method: 'POST',
+      headers: {'Authorization': 'Bearer ' + localStorage.getItem('token')},
+      body: fd
+    });
+    const data = await res.json();
+    if (!res.ok) throw new Error(data.detail || 'Ошибка');
+    msg.textContent = '✅ Загружено: ' + data.files.join(', ');
+    msg.style.color = '#3fb950';
+    selectedFiles = [];
+    document.getElementById('pickedFiles').textContent = '';
+    document.getElementById('fileInput').value = '';
+    loadFiles();
+  } catch (e) {
+    msg.textContent = '❌ ' + e.message;
+    msg.style.color = '#f85149';
+  }
+}
+
+async function loadFiles() {
+  const sid = document.getElementById('uploadSid').value;
+  if (!sid) return;
+  const res = await fetch(`${API}?api=files&id=${sid}`, {
+    headers: {'Authorization': 'Bearer ' + localStorage.getItem('token')}
+  });
+  const data = await res.json();
+  document.getElementById('remoteFiles').innerHTML = data.files.length ? data.files.map(f =>
+    `<div class="file-row"><span>${f}</span><a onclick="downloadFile('${sid}','${f}')">⬇ Скачать</a></div>`
+  ).join('') : '<p style="color:#8b949e">Файлов нет</p>';
+}
+
+async function downloadFile(sid, file) {
+  const res = await fetch(`${API}?api=download&id=${sid}&file=${encodeURIComponent(file)}`, {
+    headers: {'Authorization': 'Bearer ' + localStorage.getItem('token')}
+  });
+  if (!res.ok) { alert('Ошибка скачивания'); return; }
+  const blob = await res.blob();
+  const a = document.createElement('a');
+  a.href = URL.createObjectURL(blob);
+  a.download = file;
+  a.click();
+  URL.revokeObjectURL(a.href);
+}
+
+router();
+</script>
+</body>
+</html>
